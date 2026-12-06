@@ -13,6 +13,7 @@ const [template, style, extra, core, app] = await Promise.all(
   ['index.template.html', 'style.css', 'extra.css', 'core.js', 'app.js'].map((f) => fs.readFile(path.join(src, f), 'utf8'))
 );
 const css = `${style}\n${extra}`;
+const geocodeApi = process.env.GEOCODE_API || '';
 
 const limits = `<ul>
 <li>Maximum file size 25 MB and 50,000 data rows. More than 250 columns is rejected.</li>
@@ -28,12 +29,12 @@ function faqItem(q, a) {
   return `<details><summary>${q}</summary><p>${a}</p></details>`;
 }
 const sharedFaq = [
-  faqItem('Does RouteReady upload my file?', 'No. Import, review, and export run in this browser tab. Refreshing the page clears the workspace. The app does not send file names, addresses, coordinates, or file contents to a server.'),
-  faqItem('Can it turn an address into coordinates?', 'No. A row without latitude and longitude is marked Missing. You can type coordinates yourself. No geocoding service is connected.'),
+  faqItem('Does RouteReady upload my file?', 'Import, review, and export run in this browser tab and do not upload the file. The paid US address lookup is different: after you agree and pay, only the addresses in that batch are sent to RouteReady’s payment service and then to the US Census Bureau. File names and the rest of the file are not sent.'),
+  faqItem('Can it turn an address into coordinates?', 'A missing US address can be looked up for $4.99 per batch of up to 500. The US Census Bureau may not match every address, and matches are marked for review. Addresses outside the United States are not looked up.'),
   faqItem('Which rows are exported?', 'GeoJSON, KML, and GPX include records with a valid coordinate pair that you have not excluded. CSV and Excel can also include problem rows, a status column, and columns you did not map. Excluded rows are never exported. The file you opened is not modified.'),
   faqItem('Is the preview a street map?', 'No. Valid coordinates are drawn on a local latitude and longitude grid. The page does not request map tiles, and it does not send your points to a map provider.'),
   faqItem('Are duplicates deleted?', 'No. Matching coordinates or addresses are marked Review. You choose whether to edit or exclude each record.'),
-  faqItem('Is there a paid plan?', 'No. Larger batches, saved rules, and geocoding are labeled as planned and are not for sale. This site has no checkout.')
+  faqItem('Is there a paid plan?', 'The only paid action is a $4.99 lookup for up to 500 US addresses. Higher limits, saved rules, multi-file batches, and geocoding outside the United States are not for sale.')
 ].join('');
 
 const pages = [
@@ -114,7 +115,7 @@ function pageHtml(page) {
     HERO: page.hero,
     BRIEF: brief,
     FAQ: page.extraFaq + sharedFaq
-  }).replace('/*STYLE*/', () => css).replace('/*CORE*/', () => core.replace(/<\/script/gi, '<\\/script')).replace('/*APP*/', () => app.replace(/<\/script/gi, '<\\/script'));
+  }).replace('/*STYLE*/', () => css).replace('/*CORE*/', () => core.replace(/<\/script/gi, '<\\/script')).replace('/*APP*/', () => app.replaceAll('%%GEOCODE_API%%', () => geocodeApi).replace(/<\/script/gi, '<\\/script'));
 }
 
 const brand = `<a class="brand" href="${BASE}/"><span class="brand-mark"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true" width="31" height="31"><path d="M5 23 16 6l11 17-11-5-11 5Z" fill="currentColor"/></svg></span><span>Route<span class="brand-accent">Ready</span></span></a>`;
@@ -143,7 +144,7 @@ function legalHtml({ slug, title, description, body }) {
 <p class="section-kicker">ROUTEREADY</p>
 ${body}
 </main>
-<footer class="footer"><div class="shell"><a href="${BASE}/">Home</a><a href="${BASE}/privacy/">Privacy</a><a href="${BASE}/terms/">Terms</a><span>Files stay on this device. v1.0</span></div></footer>
+<footer class="footer"><div class="shell"><a href="${BASE}/">Home</a><a href="${BASE}/privacy/">Privacy</a><a href="${BASE}/terms/">Terms</a><span>Free check stays on this device. v1.0</span></div></footer>
 </body>
 </html>`;
 }
@@ -160,8 +161,8 @@ const privacy = legalHtml({
 <p>The app keeps a short session note in your browser storage. Each note is an event name, a format such as csv or kml, a row count, and a time. It does not include the file name, addresses, coordinates, or file contents. These notes are not sent to RouteReady. There is no account and no analytics service.</p>
 <h2>Hosting</h2>
 <p>The website itself is static. The host that serves these pages can record ordinary request logs, such as an IP address and the page address, as part of operating the site. That log is separate from your location file, which this app does not transmit.</p>
-<h2>Maps and payments</h2>
-<p>The coordinate preview does not request map tiles. No payment provider is connected, and the site does not ask for a card or a PayPal payment.</p>
+<h2>Paid US address lookup</h2>
+<p>If you choose the $4.99 lookup and continue to payment, the addresses in that batch leave your device. They go to the RouteReady payment service, which checks the PayPal payment, and then to the US Census Bureau geocoder. The payment service does not write those addresses into its logs. PayPal receives the $4.99 charge and a fingerprint of the batch, not the address text. A completed order can be retried for the same batch without a second charge. The coordinate preview still does not request map tiles.</p>
 <h2>Contact</h2>
 <p>This release does not publish an email address or a contact form. No support inbox is monitored from this website.</p>`
 });
@@ -169,15 +170,15 @@ const privacy = legalHtml({
 const terms = legalHtml({
   slug: 'terms/',
   title: 'Terms of Use — RouteReady',
-  description: 'Terms for using RouteReady, a free browser tool that checks and converts location files. No paid service is offered.',
+  description: 'Terms for RouteReady. Checking and export are free. A paid US address lookup costs $4.99 per batch.',
   body: `<h1>Terms of Use</h1>
 <p>Last updated 6 December 2026.</p>
 <h2>The tool</h2>
-<p>RouteReady is a free browser tool for reviewing point locations and exporting CSV, XLSX, GeoJSON, KML, and GPX. It is a data-preparation aid. It is not a navigation system, a survey product, or a guarantee that coordinates are correct.</p>
+<p>RouteReady reviews point locations and exports CSV, XLSX, GeoJSON, KML, and GPX. Checking and export are free and run in your browser. A separate paid lookup can ask the US Census Bureau for coordinates for up to 500 US addresses at $4.99 per batch. It is a data-preparation aid, not a navigation system, a survey product, or a guarantee that every address matches.</p>
 <h2>Your files</h2>
 <p>You are responsible for having the right to use the data you open. Check every export before you load it into another system. The original file you select is not changed by this site.</p>
-<h2>No sale</h2>
-<p>Features described as planned are not available and are not for sale. Do not send money for them. There is no checkout on this site.</p>
+<h2>Payment</h2>
+<p>The $4.99 charge pays for the lookup attempt. Rows that the Census Bureau does not match stay missing, and that result is not by itself a refund. If the lookup fails after payment, retry the same batch without paying again. Higher limits, saved cleaning rules, multi-file batches, and geocoding outside the United States are not for sale. Do not send money for those.</p>
 <h2>No warranty</h2>
 <p>The tool is provided as available. Coordinate parsing, duplicate hints, and file conversion can be wrong for unusual files. Confirm the output in the program that will use it.</p>`
 });

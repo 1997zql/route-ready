@@ -6,6 +6,9 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   const MAX_ROWS = 50000;
+  const BATCH_LIMIT = 500;
+  const US_STATES = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '));
+  const PART_ALIASES = {city:['city','town','城市'],state:['state','province','州'],zip:['zip','zipcode','postalcode','postal','邮编']};
   const KEYS = ['name', 'address', 'latitude', 'longitude'];
   const ALIASES = {
     name: ['name','placename','locationname','location','title','label','customer','customername','storename','store','site','pointname','poi','名称','地点','店名','门店','客户名称','网点名称'],
@@ -81,6 +84,31 @@
     if(!records.length)throw Error(ignored?`${ignored} non-point geometry item(s) were ignored. This tool imports Point and MultiPoint only.`:'No point locations were found in this file.');
     return {...fromObjects(records), ignored, notice:ignored?`${ignored} non-point geometry item(s) were ignored. Only Point and MultiPoint are imported.`:''};
   }
+  function looksLikeUSAddress(value) {
+    const source=String(value??'');
+    if(/\b(?:USA|U\.S\.A\.|United States)\b/i.test(source))return true;
+    if(/\b\d{5}(?:-\d{4})?\b/.test(source))return true;
+    return (source.toUpperCase().match(/\b[A-Z]{2}\b/g)||[]).some(code=>US_STATES.has(code));
+  }
+  function detectAddressParts(headers) {
+    const parts={};const used=new Set();
+    for(const key of ['city','state','zip']){const header=headers.find(item=>PART_ALIASES[key].includes(norm(item))&&!used.has(item))||'';parts[key]=header;if(header)used.add(header);}
+    return parts;
+  }
+  function geocodeCandidates(rows, parts={}) {
+    const out=[];
+    for(const row of rows){
+      if(row.excluded||row.status!=='Missing')continue;
+      const city=parts.city?text(row.raw[parts.city]):'';
+      const state=parts.state?text(row.raw[parts.state]):'';
+      const zip=parts.zip?text(row.raw[parts.zip]):'';
+      const address=text(row.row.address);
+      const combined=[address,city,state,zip].filter(Boolean).join(', ');
+      if(!looksLikeUSAddress(combined)||(!address&&!(city&&state)))continue;
+      out.push({id:row.index,address:address||[city,state,zip].filter(Boolean).join(', '),city,state,zip});
+    }
+    return out;
+  }
   function detectMapping(headers) {
     const mapping={};const used=new Set();
     for(const k of KEYS){const aliases=ALIASES[k];let h=headers.find(h=>aliases.includes(norm(h))&&!used.has(h));if(!h)h=headers.find(h=>aliases.some(a=>a.length>3&&norm(h).endsWith(a))&&!used.has(h)); mapping[k]=h||'';if(h)used.add(h);}
@@ -99,11 +127,12 @@
     const max=kind==='latitude'?90:180;if(!Number.isFinite(val)||Math.abs(val)>max)return {kind:'range',value:null};
     return {kind:'valid',value:val};
   }
-  function canonicalize(records,mapping,edits={},excluded=new Set()) {
+  function canonicalize(records,mapping,edits={},excluded=new Set(),notes={}) {
     const result=records.map((raw,i)=>{
       const original=Object.fromEntries(KEYS.map(k=>[k,text(raw[mapping[k]])]));
       const row={...original,...(edits[i]||{})};const lat=parseCoordinate(row.latitude,'latitude'),lon=parseCoordinate(row.longitude,'longitude');
       const issues=[];let severity=0;
+      if(notes[i]){issues.push(String(notes[i]));severity=1;}
       if(lat.kind==='missing'||lon.kind==='missing'){issues.push('Missing coordinate');severity=2;}
       if(lat.kind==='invalid'||lon.kind==='invalid'){issues.push('Invalid coordinate format');severity=3;}
       if(lat.kind==='range'||lon.kind==='range'){issues.push('Coordinate out of range');severity=3;}
@@ -238,5 +267,5 @@
     files[3].data=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`;
     return zipStore(files);
   }
-  return {MAX_ROWS,KEYS,parseDelimited,fromMatrix,fromObjects,parseGeoJSON,detectMapping,parseCoordinate,canonicalize,summarize,exportRows,parseXlsx,parseKML,parseGPX};
+  return {MAX_ROWS,BATCH_LIMIT,KEYS,parseDelimited,fromMatrix,fromObjects,parseGeoJSON,detectMapping,detectAddressParts,looksLikeUSAddress,geocodeCandidates,parseCoordinate,canonicalize,summarize,exportRows,parseXlsx,parseKML,parseGPX};
 });

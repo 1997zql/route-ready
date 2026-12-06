@@ -4,7 +4,7 @@ Date: 6 December 2026. Environment: Node 24.12.0, Python 3 with openpyxl 3.1.5, 
 
 ## Unit and format tests
 
-`npm test` — 13 passed, 0 failed.
+`npm test` — 19 passed, 0 failed.
 
 Covered:
 
@@ -18,12 +18,17 @@ Covered:
 - Real XLSX read of `samples/sample-locations.xlsx` (inline strings, numbers, empty path, second worksheet ignored with a notice).
 - Real XLSX read of an openpyxl workbook using shared strings, numbers, blank cells, and a second sheet.
 - XLSX export opened with openpyxl: sheet names `Locations` and `Validation report`, numeric latitude/longitude, negative longitude, Chinese text, `=1+1` stored as text rather than a formula, unmapped column kept, excluded row omitted.
+- US-looking addresses are selected only when a row is Missing. A Census note with valid coordinates stays in Review.
+- Checkout price is $4.99, the batch cap is 500, and the address fingerprint does not change when the same rows arrive in another order or with a numeric id written as text.
+- A Census CSV fixture returns coordinates only for `Match`. `Tie` and `No_Match` do not.
+- An unpaid order, a fingerprint mismatch, and a request from another origin do not call the Census geocoder and do not return coordinates. A completed PayPal order can be submitted again without a second capture.
+- One live Census request for `4600 Silver Hill Rd, Washington, DC 20233` returned a Match inside the Washington, DC area.
 
 LibreOffice is not installed (the `soffice` command points at a missing app), so that specific program was not used. openpyxl and Chrome both opened the generated workbook.
 
 ## Browser end-to-end
 
-`node tests/e2e.mjs` against `dist/` in headless Chrome. CPU throttling was set to 4 during the workspace run. All checks passed, with no console errors and no requests to a host other than 127.0.0.1.
+`node tests/e2e.mjs` against `dist/` in headless Chrome. CPU throttling was set to 4 during the workspace run. All checks passed, with no console errors and no requests to a host other than 127.0.0.1. The same run was repeated after the paid lookup was added. The free path still makes no remote request, because the PayPal script loads only after the purchase dialog continues.
 
 - Sample load: 10 rows, 6 ready, 2 review, 2 invalid or missing, 8 map points.
 - Search, status filter, pagination, map click, zoom, and fit.
@@ -44,5 +49,5 @@ A separate desktop and phone pass in the Cursor browser confirmed the built home
 
 - Google Search Console is not connected.
 - No custom domain was purchased.
-- No payment provider is connected. Nothing on the site can be bought.
+- The Worker is in the repository. PayPal sandbox and live secrets were not present in this environment, so a live card charge was not made. The published page does not start a payment until `GEOCODE_API` points at a Worker that has those secrets.
 - No public contact email, because none was provided.

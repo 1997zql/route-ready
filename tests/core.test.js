@@ -14,6 +14,17 @@ test('GeoJSON point import, unsupported geometry skipped, MultiPoint',()=>{const
 test('CSV protects formula-like text; preserves negative coordinates and extra fields',()=>{const p=C.parseDelimited('Name,Address,lat,lon,Other\n=1+1,Example,20,-110,keep'),m=C.detectMapping(p.headers);const r=C.exportRows(C.canonicalize(p.rows,m),'csv',{preserveFields:true,mapping:m});assert.equal(r.count,1);assert.match(r.content,/'=1\+1,Example,20,-110,Ready,,keep/);assert.match(r.content,/original_Other/);});
 test('all four exports omit exclusions and non-point data; CSV can retain invalid records',()=>{const p=C.parseDelimited('name,lat,lon\nA & B,2,3\nMissing,,\nExclude,6,7'),m=C.detectMapping(p.headers);const rows=C.canonicalize(p.rows,m,{},new Set([2]));assert.equal(C.exportRows(rows,'csv',{includeInvalid:true}).count,2);assert.equal(C.exportRows(rows,'csv').count,1);const j=JSON.parse(C.exportRows(rows,'geojson').content);assert.equal(j.features.length,1);assert.deepEqual(j.features[0].geometry.coordinates,[3,2]);const k=C.exportRows(rows,'kml');assert.match(k.content,/A &amp; B/);assert.match(k.content,/3,2,0/);const g=C.exportRows(rows,'gpx');assert.match(g.content,/<wpt lat="2" lon="3">/);assert.equal(g.count,1);});
 test('invalid quoted CSV and empty inputs fail visibly',()=>{assert.throws(()=>C.parseDelimited('name,lat\n"bad,30'));assert.throws(()=>C.parseDelimited('name,lat,lon'));assert.throws(()=>C.parseGeoJSON('{not json}'));});
+test('US lookup candidates and a Census note stays in review',()=>{
+  assert.equal(C.looksLikeUSAddress('500 River Road'),false);
+  assert.equal(C.looksLikeUSAddress('4600 Silver Hill Rd, Washington, DC 20233'),true);
+  const parsed=C.parseDelimited('name,address,city,state,zip,lat,lon\nHQ,4600 Silver Hill Rd,Washington,DC,20233,,\nShop,1 Queen Street,London,,SW1A 1AA,,\n');
+  const mapping=C.detectMapping(parsed.headers),parts=C.detectAddressParts(parsed.headers);
+  assert.equal(parts.state,'state');
+  const candidates=C.geocodeCandidates(C.canonicalize(parsed.rows,mapping),parts);
+  assert.equal(candidates.length,1);assert.equal(candidates[0].city,'Washington');assert.equal(candidates[0].zip,'20233');
+  const reviewed=C.canonicalize(parsed.rows,mapping,{0:{latitude:'38.845985',longitude:'-76.927487'}},new Set(),{0:'Census match: 4600 SILVER HILL RD'});
+  assert.equal(reviewed[0].status,'Review');assert.match(reviewed[0].issues.join(' '),/Census match/);assert.equal(reviewed[1].status,'Missing');
+});
 test('semicolon CSV, empty fields, Chinese aliases, and Takeout rows without coordinates',()=>{
   const semi=C.parseDelimited('Name;Address;Latitude;Longitude\n"A;B";Street;10.5;-20.25\n;;;\n');
   assert.equal(semi.rows.length,1);assert.equal(semi.rows[0].Name,'A;B');assert.equal(semi.rows[0].Longitude,'-20.25');

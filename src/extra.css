@@ -13,6 +13,7 @@
 .page-brief h2{margin:0 0 8px;font-size:22px;letter-spacing:-.4px}
 .page-brief p,.page-brief li{color:var(--muted);font-size:14px;line-height:1.6}
 .page-brief ul{margin:8px 0 0;padding-left:18px}
+.geocode-box{margin-top:12px;display:grid;gap:8px}.geocode-box p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}#geocode-dialog{width:min(520px,calc(100% - 30px))}#geocode-consent{color:var(--muted);font-size:14px;line-height:1.6}#paypal-button{margin-top:14px;min-height:0}#geocode-continue{margin-top:8px}
 .planned{padding:36px 0 0;max-width:800px}
 .planned h2{margin:0 0 8px;font-size:28px;letter-spacing:-.4px}
 .planned p,.planned li{color:var(--muted);font-size:14px;line-height:1.6}

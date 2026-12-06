@@ -5,7 +5,7 @@
   "description": "Local-first location data cleaner and map file converter.",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/core.test.js"
+    "test": "node --test tests/core.test.js tests/checkout.test.mjs"
   },
   "devDependencies": {
     "@xmldom/xmldom": "0.9.12"
