@@ -1,0 +1,180 @@
+<!doctype html><html><head><meta charset="utf-8"><title>RouteReady browser tests</title></head><body><h1>RouteReady browser test suite</h1><pre id="out">Running…</pre><script>/* RouteReady data engine: dependency-free, local-only. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.RouteReadyCore = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const MAX_ROWS = 50000;
+  const KEYS = ['name', 'address', 'latitude', 'longitude'];
+  const ALIASES = {
+    name: ['name','placename','locationname','location','title','label','customer','customername','storename','store','site','pointname','poi','名称','地点','店名','门店','客户名称','网点名称'],
+    address: ['address','fulladdress','streetaddress','formattedaddress','locationaddress','street','siteaddress','address1','地址','详细地址','门店地址','客户地址'],
+    latitude: ['latitude','lat','latdeg','latitudedeg','latitudedegrees','y','gpslat','纬度'],
+    longitude: ['longitude','lon','lng','long','longitudedeg','longitudedegrees','x','gpslon','gpslng','经度']
+  };
+  const norm = s => String(s ?? '').trim().toLowerCase().replace(/[\s_\-.()（）\[\]]+/g,'');
+  const text = v => v == null ? '' : String(v).trim();
+  function uniqueHeaders(raw) {
+    const used=new Set();
+    return raw.map((v,i)=>{const base=text(v)||`Column ${i+1}`;let s=base,n=2;while(used.has(s))s=`${base} (${n++})`;used.add(s);return s;});
+  }
+  function detectDelimiter(s) {
+    const counts={',':0,'\t':0,';':0,'|':0};let quoted=false;
+    for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'){if(quoted&&s[i+1]==='"')i++;else quoted=!quoted;} else if(!quoted){if(c==='\r'||c==='\n')break;if(c in counts)counts[c]++;}}
+    return Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];
+  }
+  function parseDelimited(input, delimiter) {
+    const s=String(input).replace(/^\uFEFF/,''); if(!s.trim())throw Error('This file is empty.');
+    const d=delimiter||detectDelimiter(s), matrix=[];let row=[],field='',quoted=false,afterQuote=false;
+    const pushField=()=>{row.push(field);field='';afterQuote=false;};
+    const pushRow=()=>{pushField();if(row.some(v=>v!==''))matrix.push(row);row=[];if(matrix.length>MAX_ROWS+1)throw Error(`The file exceeds ${MAX_ROWS.toLocaleString()} rows.`);};
+    for(let i=0;i<s.length;i++){
+      const c=s[i];
+      if(quoted){if(c==='"'){if(s[i+1]==='"'){field+='"';i++;}else{quoted=false;afterQuote=true;}}else field+=c;continue;}
+      if(c==='"'&&field===''&&!afterQuote){quoted=true;continue;}
+      if(c===d){pushField();continue;}
+      if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;pushRow();continue;}
+      if(afterQuote&&(c===' '||c==='\t'))continue;
+      field+=c;
+    }
+    if(quoted)throw Error('A quoted field was not closed. Please check the CSV file.');
+    if(field!==''||row.length)pushRow();
+    return fromMatrix(matrix);
+  }
+  function fromMatrix(matrix) {
+    if(!matrix.length)throw Error('No records were found.');
+    if(matrix.length-1>MAX_ROWS)throw Error(`The file exceeds ${MAX_ROWS.toLocaleString()} rows.`);
+    let width=0;for(const r of matrix)width=Math.max(width,r.length);
+    if(width>250)throw Error('This file has more than 250 columns.');
+    const headers=uniqueHeaders(Array.from({length:width},(_,i)=>matrix[0][i]??''));
+    const rows=matrix.slice(1).filter(r=>r.some(v=>text(v)!=='')).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]??''])));
+    if(!rows.length)throw Error('The file contains a header but no data rows.');
+    return {headers, rows};
+  }
+  function fromObjects(records) {
+    if(!records.length)throw Error('No point locations were found in this file.');
+    if(records.length>MAX_ROWS)throw Error(`The file exceeds ${MAX_ROWS.toLocaleString()} rows.`);
+    const headers=[...new Set(records.flatMap(r=>Object.keys(r)))];
+    if(headers.length>250)throw Error('This file contains more than 250 fields.');
+    const rows=records.map(r=>Object.fromEntries(headers.map(h=>[h,r[h]??''])));
+    return {headers,rows};
+  }
+  function parseGeoJSON(value) {
+    let obj;try {obj=typeof value==='string'?JSON.parse(value.replace(/^\uFEFF/,'')):value;} catch{throw Error('Invalid JSON. Please use a valid GeoJSON file.');}
+    const records=[];let ignored=0;
+    function add(geom,props={},id='',suffix='') {
+      if(!geom)return void ignored++;
+      if(geom.type==='Point'&&Array.isArray(geom.coordinates)&&geom.coordinates.length>=2){
+        const clean={}; for(const [k,v] of Object.entries(props||{}))clean[k]=typeof v==='object'&&v!==null?JSON.stringify(v):v;
+        const rec={...clean,name:clean.name??clean.Name??clean.title??id??'',address:clean.address??clean.Address??'',longitude:geom.coordinates[0],latitude:geom.coordinates[1]};
+        if(suffix)rec.point_index=suffix;
+        records.push(rec);
+      } else if(geom.type==='MultiPoint'&&Array.isArray(geom.coordinates)){geom.coordinates.forEach((c,i)=>add({type:'Point',coordinates:c},props,id,i+1));}
+      else if(geom.type==='GeometryCollection'&&Array.isArray(geom.geometries))geom.geometries.forEach(g=>add(g,props,id));
+      else ignored++;
+      if(records.length>MAX_ROWS)throw Error(`The file exceeds ${MAX_ROWS.toLocaleString()} rows.`);
+    }
+    if(obj?.type==='FeatureCollection'&&Array.isArray(obj.features))obj.features.forEach(f=>add(f.geometry,f.properties,f.id));
+    else if(obj?.type==='Feature')add(obj.geometry,obj.properties,obj.id);
+    else add(obj);
+    return {...fromObjects(records), ignored};
+  }
+  function detectMapping(headers) {
+    const mapping={};const used=new Set();
+    for(const k of KEYS){const aliases=ALIASES[k];let h=headers.find(h=>aliases.includes(norm(h))&&!used.has(h));if(!h)h=headers.find(h=>aliases.some(a=>a.length>3&&norm(h).endsWith(a))&&!used.has(h)); mapping[k]=h||'';if(h)used.add(h);}
+    return mapping;
+  }
+  function parseCoordinate(v, kind) {
+    const s=text(v);if(!s)return {kind:'missing',value:null};
+    let raw=s.replace(/−/g,'-').replace(/\u00a0/g,' ').trim();let sign=1;
+    const cardinal=raw.match(/([NSEW])\s*$/i);
+    if(cardinal){const c=cardinal[1].toUpperCase();if((kind==='latitude'&&/[EW]/.test(c))||(kind==='longitude'&&/[NS]/.test(c)))return {kind:'invalid',value:null};sign=/[SW]/.test(c)?-1:1;raw=raw.slice(0,cardinal.index).trim();}
+    let val;
+    const dms=raw.match(/^([+-]?\d+(?:[.,]\d+)?)\s*[°º]\s*(?:(\d+(?:[.,]\d+)?)\s*['′’]\s*)?(?:(\d+(?:[.,]\d+)?)\s*["″”])?\s*$/);
+    if(dms){const dd=Number(dms[1].replace(',','.')), mm=Number((dms[2]||'0').replace(',','.')), ss=Number((dms[3]||'0').replace(',','.'));if(mm>=60||ss>=60)return {kind:'invalid',value:null};val=(dd<0?-1:1)*(Math.abs(dd)+mm/60+ss/3600);}
+    else {raw=raw.replace(/\s*[°º]$/,'');if(!/^[+-]?\d+(?:[.,]\d+)?$/.test(raw))return {kind:'invalid',value:null};val=Number(raw.replace(',','.'));}
+    if(cardinal){if(val<0&&sign===1)return {kind:'invalid',value:null};val=Math.abs(val)*sign;}
+    const max=kind==='latitude'?90:180;if(!Number.isFinite(val)||Math.abs(val)>max)return {kind:'range',value:null};
+    return {kind:'valid',value:val};
+  }
+  function canonicalize(records,mapping,edits={},excluded=new Set()) {
+    const result=records.map((raw,i)=>{
+      const original=Object.fromEntries(KEYS.map(k=>[k,text(raw[mapping[k]])]));
+      const row={...original,...(edits[i]||{})};const lat=parseCoordinate(row.latitude,'latitude'),lon=parseCoordinate(row.longitude,'longitude');
+      const issues=[];let severity=0;
+      if(lat.kind==='missing'||lon.kind==='missing'){issues.push('Missing coordinate');severity=2;}
+      if(lat.kind==='invalid'||lon.kind==='invalid'){issues.push('Invalid coordinate format');severity=3;}
+      if(lat.kind==='range'||lon.kind==='range'){issues.push('Coordinate out of range');severity=3;}
+      const valid=lat.kind==='valid'&&lon.kind==='valid';
+      if(!row.name&&!row.address){issues.push('Missing name or address');severity=Math.max(severity,1);}
+      if(valid&&lat.value===0&&lon.value===0){issues.push('Check 0,0 coordinate');severity=Math.max(severity,1);}
+      return {id:i+1,index:i,raw,row,latitude:lat.value,longitude:lon.value,valid,issues,severity,excluded:excluded.has(i)};
+    });
+    // Possible duplicates: exact normalized coordinate pair, or exact normalized address.
+    const points=new Map(),addresses=new Map();
+    for(const r of result){if(r.excluded)continue;if(r.valid){const p=`${r.latitude.toFixed(6)},${r.longitude.toFixed(6)}`;if(!points.has(p))points.set(p,[]);points.get(p).push(r);}const a=norm(r.row.address);if(a){if(!addresses.has(a))addresses.set(a,[]);addresses.get(a).push(r);}}
+    for(const [groups,label] of [[points,'Possible duplicate coordinate'],[addresses,'Possible duplicate address']])for(const group of groups.values())if(group.length>1)for(const r of group){r.issues.push(label);r.severity=Math.max(r.severity,1);}
+    for(const r of result){r.status=r.excluded?'Excluded':r.severity===3?'Invalid':r.severity===2?'Missing':r.severity===1?'Review':'Ready';}
+    return result;
+  }
+  function summarize(rows) {
+    const active=rows.filter(r=>!r.excluded);return {total:rows.length,active:active.length,ready:active.filter(r=>r.status==='Ready').length,review:active.filter(r=>r.status==='Review').length,missing:active.filter(r=>r.status==='Missing').length,invalid:active.filter(r=>r.status==='Invalid').length,excluded:rows.length-active.length,mappable:active.filter(r=>r.valid).length,duplicates:active.filter(r=>r.issues.some(i=>i.startsWith('Possible duplicate'))).length};
+  }
+  function sanitizeCSV(v) {let s=String(v??'');if(/^\s*[=+\-@]/.test(s)&&!/^[-+]?\d+(?:\.\d+)?$/.test(s.trim()))s="'"+s;return /[",\r\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;}
+  const csvLine=cells=>cells.map(sanitizeCSV).join(',');
+  function exportRows(rows,format,options={}) {
+    const include=rows.filter(r=>!r.excluded&&(options.includeInvalid||r.valid));
+    if(format==='csv'){
+      const h=['name','address','latitude','longitude'];if(options.includeIssues!==false)h.push('status','issues');
+      const mapped=new Set(Object.values(options.mapping||{}).filter(Boolean));const extra=options.preserveFields?[...new Set(include.flatMap(r=>Object.keys(r.raw)))].filter(x=>!mapped.has(x)):[];
+      const out=[csvLine([...h,...extra.map(x=>`original_${x}`)])];
+      for(const r of include){const cells=[r.row.name,r.row.address,r.valid?r.latitude:r.row.latitude,r.valid?r.longitude:r.row.longitude];if(options.includeIssues!==false)cells.push(r.status,r.issues.join('; '));cells.push(...extra.map(k=>r.raw[k]??''));out.push(csvLine(cells));}
+      return {content:'\uFEFF'+out.join('\r\n')+'\r\n',ext:'csv',mime:'text/csv;charset=utf-8',count:include.length};
+    }
+    const valid=include.filter(r=>r.valid);const props=r=>({name:r.row.name,address:r.row.address,...(options.includeIssues===false?{}:{status:r.status,issues:r.issues.join('; ')})});
+    if(format==='geojson')return {content:JSON.stringify({type:'FeatureCollection',features:valid.map(r=>({type:'Feature',properties:props(r),geometry:{type:'Point',coordinates:[r.longitude,r.latitude]}}))},null,2),ext:'geojson',mime:'application/geo+json',count:valid.length};
+    const xml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+    if(format==='kml')return {content:`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>RouteReady export</name>${valid.map(r=>`<Placemark><name>${xml(r.row.name||r.row.address||`Point ${r.id}`)}</name><description>${xml([r.row.address,...(options.includeIssues===false?[]:r.issues)].filter(Boolean).join('\n'))}</description><Point><coordinates>${r.longitude},${r.latitude},0</coordinates></Point></Placemark>`).join('')}</Document></kml>`,ext:'kml',mime:'application/vnd.google-earth.kml+xml',count:valid.length};
+    if(format==='gpx')return {content:`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="RouteReady" xmlns="http://www.topografix.com/GPX/1/1">${valid.map(r=>`<wpt lat="${r.latitude}" lon="${r.longitude}"><name>${xml(r.row.name||r.row.address||`Point ${r.id}`)}</name><desc>${xml([r.row.address,...(options.includeIssues===false?[]:r.issues)].filter(Boolean).join('\n'))}</desc></wpt>`).join('')}</gpx>`,ext:'gpx',mime:'application/gpx+xml',count:valid.length};
+    throw Error('Unsupported export format.');
+  }
+  // Minimal ZIP reader only for XLSX workbooks. Files stay on-device; bounded entry size.
+  async function unzipXlsx(buffer) {
+    const data=new Uint8Array(buffer),view=new DataView(data.buffer,data.byteOffset,data.byteLength);let eocd=-1;
+    for(let i=data.length-22;i>=Math.max(0,data.length-65557);i--)if(view.getUint32(i,true)===0x06054b50){eocd=i;break;}
+    if(eocd<0)throw Error('Invalid XLSX ZIP archive.');const count=view.getUint16(eocd+10,true),off=view.getUint32(eocd+16,true);if(count>3000||off>=data.length)throw Error('Unsupported workbook archive.');
+    const entries=new Map(),decoder=new TextDecoder();let pos=off;
+    for(let i=0;i<count;i++){
+      if(pos+46>data.length||view.getUint32(pos,true)!==0x02014b50)throw Error('Invalid workbook archive directory.');
+      const method=view.getUint16(pos+10,true),packed=view.getUint32(pos+20,true),size=view.getUint32(pos+24,true),n=view.getUint16(pos+28,true),e=view.getUint16(pos+30,true),c=view.getUint16(pos+32,true),local=view.getUint32(pos+42,true);
+      if(pos+46+n+e+c>data.length)throw Error('Invalid workbook archive.');const name=decoder.decode(data.subarray(pos+46,pos+46+n));entries.set(name,{method,packed,size,local});pos+=46+n+e+c;
+    }
+    async function get(name){const e=entries.get(name);if(!e)return null;if(e.size>35*1024*1024)throw Error('A workbook component is too large.');if(e.local+30>data.length||view.getUint32(e.local,true)!==0x04034b50)throw Error('Invalid workbook entry.');const start=e.local+30+view.getUint16(e.local+26,true)+view.getUint16(e.local+28,true);if(start+e.packed>data.length)throw Error('Truncated workbook entry.');const bytes=data.subarray(start,start+e.packed);if(e.method===0)return decoder.decode(bytes);if(e.method!==8)throw Error('Unsupported workbook compression.');if(typeof DecompressionStream==='undefined')throw Error('This browser cannot open XLSX. Please export to CSV or use a current Chrome/Edge browser.');
+      const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();const chunks=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>35*1024*1024||size>Math.max(e.size+65536,1))throw Error('Workbook component exceeds its declared size.');chunks.push(value);}}finally{reader.releaseLock();}const out=new Uint8Array(size);let k=0;for(const v of chunks){out.set(v,k);k+=v.length;}return decoder.decode(out);}
+    return {get,entries};
+  }
+  function parseXML(s){const d=new DOMParser().parseFromString(s,'application/xml');if(d.querySelector('parsererror'))throw Error('Invalid XML file.');return d;}
+  const nodes=(el,n)=>Array.from(el.getElementsByTagNameNS('*',n));
+  function firstText(el,n){return nodes(el,n)[0]?.textContent||'';}
+  async function parseXlsx(buffer){
+    const z=await unzipXlsx(buffer),wb=await z.get('xl/workbook.xml');if(!wb)throw Error('This is not an XLSX workbook.');const doc=parseXML(wb),sheet=nodes(doc,'sheet')[0];if(!sheet)throw Error('No worksheet found.');
+    let sheetPath='xl/worksheets/sheet1.xml';const relId=sheet.getAttribute('r:id')||sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');const rel=await z.get('xl/_rels/workbook.xml.rels');if(rel){const match=nodes(parseXML(rel),'Relationship').find(e=>e.getAttribute('Id')===relId);if(match){const t=match.getAttribute('Target')||'';sheetPath=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'');}}
+    const sr=await z.get('xl/sharedStrings.xml');const shared=sr?nodes(parseXML(sr),'si').map(x=>nodes(x,'t').map(n=>n.textContent).join('')):[];const sheetXml=await z.get(sheetPath);if(!sheetXml)throw Error('The first worksheet could not be read.');const ws=parseXML(sheetXml),matrix=[];
+    for(const tr of nodes(ws,'row')){const row=[];for(const cell of nodes(tr,'c')){const ref=cell.getAttribute('r')||'';const letters=ref.match(/^[A-Z]+/i)?.[0]||'';let col=0;for(const l of letters.toUpperCase())col=col*26+l.charCodeAt(0)-64;col=Math.max(0,col-1);if(col>249)throw Error('Worksheet contains more than 250 columns.');const t=cell.getAttribute('t'),v=firstText(cell,'v');let val=t==='s'?(shared[Number(v)]??''):t==='inlineStr'?nodes(cell,'t').map(n=>n.textContent).join(''):t==='b'?(v==='1'?'TRUE':'FALSE'):v;row[col]=val;}if(row.some(x=>text(x)!==''))matrix.push(row);if(matrix.length>MAX_ROWS+1)throw Error(`The worksheet exceeds ${MAX_ROWS.toLocaleString()} rows.`);}
+    return {...fromMatrix(matrix),sheetName:sheet.getAttribute('name')||'First sheet',sheetCount:nodes(doc,'sheet').length};
+  }
+  function parseKML(s){const doc=parseXML(s),records=[];let ignored=0;for(const p of nodes(doc,'Placemark')){const points=nodes(p,'Point');if(!points.length){ignored++;continue;}for(const point of points){const coordinate=firstText(point,'coordinates').trim().split(/\s+/)[0]?.split(',');if(!coordinate||coordinate.length<2){ignored++;continue;}records.push({name:firstText(p,'name'),address:firstText(p,'address'),description:firstText(p,'description'),longitude:coordinate[0],latitude:coordinate[1]});if(records.length>MAX_ROWS)throw Error('File exceeds the row limit.');}}return {...fromObjects(records),ignored};}
+  function parseGPX(s){const doc=parseXML(s),records=[];for(const p of nodes(doc,'wpt'))records.push({name:firstText(p,'name'),description:firstText(p,'desc'),latitude:p.getAttribute('lat')||'',longitude:p.getAttribute('lon')||''});return {...fromObjects(records),ignored:nodes(doc,'trk').length+nodes(doc,'rte').length};}
+  return {MAX_ROWS,KEYS,parseDelimited,fromMatrix,fromObjects,parseGeoJSON,detectMapping,parseCoordinate,canonicalize,summarize,exportRows,parseXlsx,parseKML,parseGPX};
+});
+</script><script>
+(async()=>{const C=RouteReadyCore,results=[];const test=async(name,fn)=>{try{await fn();results.push('PASS '+name)}catch(e){results.push('FAIL '+name+': '+e.message)}};const equal=(a,b)=>{if(a!==b)throw Error('Expected '+b+', got '+a)};
+const payload={"sample-locations.xlsx": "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", "sample-points.kml": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGttbCB4bWxucz0iaHR0cDovL3d3dy5vcGVuZ2lzLm5ldC9rbWwvMi4yIj48RG9jdW1lbnQ+PFBsYWNlbWFyaz48bmFtZT5UZXN0IEVhc3Q8L25hbWU+PFBvaW50Pjxjb29yZGluYXRlcz4tMTEwLjUsMzIuMSwwPC9jb29yZGluYXRlcz48L1BvaW50PjwvUGxhY2VtYXJrPjxQbGFjZW1hcms+PG5hbWU+VGVzdCBXZXN0PC9uYW1lPjxQb2ludD48Y29vcmRpbmF0ZXM+LTExMC42LDMyLjIsMDwvY29vcmRpbmF0ZXM+PC9Qb2ludD48L1BsYWNlbWFyaz48UGxhY2VtYXJrPjxuYW1lPklnbm9yZWQgbGluZTwvbmFtZT48TGluZVN0cmluZz48Y29vcmRpbmF0ZXM+LTExMC41LDMyLjEgLTExMC42LDMyLjI8L2Nvb3JkaW5hdGVzPjwvTGluZVN0cmluZz48L1BsYWNlbWFyaz48L0RvY3VtZW50Pjwva21sPgo=", "sample-points.gpx": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGdweCB2ZXJzaW9uPSIxLjEiIGNyZWF0b3I9IlJvdXRlUmVhZHkgc2FtcGxlIiB4bWxucz0iaHR0cDovL3d3dy50b3BvZ3JhZml4LmNvbS9HUFgvMS8xIj48d3B0IGxhdD0iMzIuMSIgbG9uPSItMTEwLjUiPjxuYW1lPlRlc3QgRWFzdDwvbmFtZT48L3dwdD48d3B0IGxhdD0iMzIuMiIgbG9uPSItMTEwLjYiPjxuYW1lPlRlc3QgV2VzdDwvbmFtZT48L3dwdD48L2dweD4K"};
+const bytes=name=>Uint8Array.from(atob(payload[name]),c=>c.charCodeAt(0));const txt=name=>new TextDecoder().decode(bytes(name));
+await test('XLSX ZIP and first worksheet',async()=>{const p=await C.parseXlsx(bytes('sample-locations.xlsx').buffer);equal(p.rows.length,3);equal(p.sheetName,'Locations');equal(p.sheetCount,2);equal(p.rows[0]['Store name'],'Test East');equal(C.summarize(C.canonicalize(p.rows,C.detectMapping(p.headers))).invalid,1);});
+await test('KML import, skipped line',()=>{const p=C.parseKML(txt('sample-points.kml'));equal(p.rows.length,2);equal(p.ignored,1);equal(p.rows[0].longitude,'-110.5');});
+await test('GPX waypoint import',()=>{const p=C.parseGPX(txt('sample-points.gpx'));equal(p.rows.length,2);equal(p.rows[1].name,'Test West');});
+await test('KML round-trip',()=>{const p=C.parseKML(txt('sample-points.kml'));const r=C.exportRows(C.canonicalize(p.rows,C.detectMapping(p.headers)),'kml');equal(C.parseKML(r.content).rows.length,2);});
+await test('GPX round-trip',()=>{const p=C.parseGPX(txt('sample-points.gpx'));const r=C.exportRows(C.canonicalize(p.rows,C.detectMapping(p.headers)),'gpx');equal(C.parseGPX(r.content).rows.length,2);});
+const passed=results.filter(x=>x.startsWith('PASS')).length; document.getElementById('out').textContent=results.join('\n')+'\n\n'+passed+'/'+results.length+' passed'; document.title=passed===results.length?'PASS RouteReady browser tests':'FAIL RouteReady browser tests';})();</script></body></html>

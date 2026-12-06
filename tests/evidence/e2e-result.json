@@ -1,0 +1,274 @@
+{
+  "results": [
+    {
+      "name": "route /",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /csv-to-kml/",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /csv-to-gpx/",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /csv-to-geojson/",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /privacy/",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /terms/",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /robots.txt",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /sitemap.xml",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /samples/sample-locations.csv",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /samples/sample-locations.xlsx",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /samples/sample-points.kml",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /samples/sample-points.gpx",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "route /samples/sample-points.geojson",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "sample stats",
+      "ok": true,
+      "detail": "{\"total\":\"10\",\"ready\":\"6\",\"review\":\"2\",\"bad\":\"2\",\"points\":8}"
+    },
+    {
+      "name": "search",
+      "ok": true,
+      "detail": "1–2 of 2 records"
+    },
+    {
+      "name": "filter missing",
+      "ok": true,
+      "detail": "Missing"
+    },
+    {
+      "name": "pagination",
+      "ok": true,
+      "detail": "2 / 2"
+    },
+    {
+      "name": "map selects row",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "name": "map zoom and fit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "edit row",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "exclude",
+      "ok": true,
+      "detail": "1 excluded"
+    },
+    {
+      "name": "restore",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reset mapping",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "auto map",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unmapped column",
+      "ok": true,
+      "detail": "Unmapped columns kept for spreadsheet export: Visit frequency"
+    },
+    {
+      "name": "export csv",
+      "ok": true,
+      "detail": "Export prepared: 8 records as CSV. The original file was not changed."
+    },
+    {
+      "name": "export xlsx",
+      "ok": true,
+      "detail": "Export prepared: 8 records as XLSX. The original file was not changed."
+    },
+    {
+      "name": "export geojson",
+      "ok": true,
+      "detail": "Export prepared: 8 records as GEOJSON. The original file was not changed."
+    },
+    {
+      "name": "export kml",
+      "ok": true,
+      "detail": "Export prepared: 8 records as KML. The original file was not changed."
+    },
+    {
+      "name": "export gpx",
+      "ok": true,
+      "detail": "Export prepared: 8 records as GPX. The original file was not changed."
+    },
+    {
+      "name": "reimport exports",
+      "ok": true,
+      "detail": "{\"out.csv\":\"8|\",\"out.xlsx\":\"8|Only the first worksheet (Locations) was imported. 1 other worksheet(s) were left out.\",\"out.geojson\":\"8|\",\"out.kml\":\"8|\",\"out.gpx\":\"8|\"}"
+    },
+    {
+      "name": "exclude shown confirms count",
+      "ok": true,
+      "detail": "2 excluded"
+    },
+    {
+      "name": "import sample-locations.csv",
+      "ok": true,
+      "detail": "10 "
+    },
+    {
+      "name": "import sample-locations.xlsx",
+      "ok": true,
+      "detail": "3 Only the first worksheet (Locations) was imported. 1 other worksheet(s) were left out."
+    },
+    {
+      "name": "import sample-points.kml",
+      "ok": true,
+      "detail": "2 1 non-point placemark(s) were skipped. Only Placemark points are imported."
+    },
+    {
+      "name": "import sample-points.gpx",
+      "ok": true,
+      "detail": "2 "
+    },
+    {
+      "name": "import sample-points.geojson",
+      "ok": true,
+      "detail": "2 "
+    },
+    {
+      "name": "xlsx multisheet notice",
+      "ok": true,
+      "detail": "Only the first worksheet (Locations) was imported. 1 other worksheet(s) were left out."
+    },
+    {
+      "name": "empty file",
+      "ok": true,
+      "detail": "This file is empty."
+    },
+    {
+      "name": "bad geojson",
+      "ok": true,
+      "detail": "Invalid JSON. Please use a valid GeoJSON file."
+    },
+    {
+      "name": "unsupported",
+      "ok": true,
+      "detail": "Unsupported file format. Choose CSV, TSV, XLSX, KML, GPX or GeoJSON."
+    },
+    {
+      "name": "oversize file",
+      "ok": true,
+      "detail": "The file exceeds the 25 MB limit. Please split it into smaller files."
+    },
+    {
+      "name": "clear workspace",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "events stay local and omit file contents",
+      "ok": true,
+      "detail": "length 1550"
+    },
+    {
+      "name": "no remote requests from workspace",
+      "ok": true,
+      "detail": "local only"
+    },
+    {
+      "name": "no console errors on home",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "mobile layout",
+      "ok": true,
+      "detail": "{\"scroll\":390,\"client\":390,\"links\":59}"
+    },
+    {
+      "name": "no console errors on mobile",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "kml page preset",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "gpx page preset",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "geojson page preset",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "privacy has no invented inbox",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "terms say not for sale",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "logs": [],
+  "requests": [
+    "http://127.0.0.1:8765/terms/",
+    "http://127.0.0.1:8765/route-ready/assets/style.css"
+  ]
+}

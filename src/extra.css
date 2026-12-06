@@ -1,0 +1,38 @@
+.site-links{display:none;flex-wrap:wrap;gap:8px 14px;padding:12px 0 0;font-size:13px}
+.site-links a{color:#145849;text-decoration:underline;text-underline-offset:3px}
+.guide{margin:0 0 14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.guide summary{cursor:pointer;font-weight:750}
+.guide ol{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
+.guide li+li{margin-top:4px}
+.sample-links{display:flex;flex-wrap:wrap;gap:8px 12px;margin:4px 0 8px}
+.sample-links a{font-size:12px;font-weight:700;color:#1d6b52;text-decoration:underline;text-underline-offset:2px}
+.map-actions{display:grid;gap:8px}
+.import-panel #auto-map,.import-panel #reset-map{grid-column:auto}
+.unmapped{margin:8px 0 0;font-size:12px;color:#5d7368}
+.page-brief{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:0 0 18px}
+.page-brief h2{margin:0 0 8px;font-size:22px;letter-spacing:-.4px}
+.page-brief p,.page-brief li{color:var(--muted);font-size:14px;line-height:1.6}
+.page-brief ul{margin:8px 0 0;padding-left:18px}
+.planned{padding:36px 0 0;max-width:800px}
+.planned h2{margin:0 0 8px;font-size:28px;letter-spacing:-.4px}
+.planned p,.planned li{color:var(--muted);font-size:14px;line-height:1.6}
+.planned ul{margin:8px 0 14px;padding-left:18px}
+.footer a{color:#356b58;margin-right:12px;text-decoration:underline;text-underline-offset:2px}
+.legal{padding:28px 0 70px;max-width:820px}
+.legal h1{font-size:34px;letter-spacing:-.8px;margin:0 0 8px}
+.legal h2{font-size:20px;margin:26px 0 8px}
+.legal p,.legal li{color:#3e564c;font-size:15px;line-height:1.65}
+.legal ul{padding-left:18px}
+#excluded-note:empty{display:none}
+@media(max-width:1180px){.nav nav{gap:12px}.nav nav a{font-size:12px}}
+@media(max-width:850px){
+  .site-links{display:flex}
+  .import-panel .sample-links{grid-column:1}
+  .import-panel .map-actions,.import-panel #unmapped{grid-column:2}
+  .planned h2{font-size:23px}
+}
+@media(max-width:590px){
+  #exclude-filtered{grid-column:1 / -1}
+  .page-brief,.legal{padding-left:0;padding-right:0}
+  .page-brief h2{font-size:20px}
+}

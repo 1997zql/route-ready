@@ -1,0 +1,1 @@
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"name":"Test East","address":"Synthetic address A"},"geometry":{"type":"Point","coordinates":[-110.5,32.1]}},{"type":"Feature","properties":{"name":"Test West"},"geometry":{"type":"Point","coordinates":[-110.6,32.2]}}]}

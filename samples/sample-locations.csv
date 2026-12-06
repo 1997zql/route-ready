@@ -1,0 +1,11 @@
+Location,Address,Latitude,Longitude,Visit frequency
+North Market,100 Main Street,40.7128,-74.0060,Weekly
+Central Depot,200 Park Avenue,40.7484,-73.9857,Monthly
+West Store,300 West Street,40.7306,-73.9352,Weekly
+North Market copy,100 Main Street,40.7128,-74.0060,Weekly
+Missing coordinates,500 River Road,,,Monthly
+Out of range,600 Highland Road,95,-74.0100,Monthly
+Queens Warehouse,700 Industrial Avenue,40.7447,-73.9485,Weekly
+Brooklyn Retail,800 Union Street,40.6782,-73.9442,Weekly
+South Hub,900 Bay Street,40.6501,-73.9496,Monthly
+Unlabeled point,,40.7005,-74.0253,Monthly

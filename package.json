@@ -1,0 +1,13 @@
+{
+  "name": "route-ready",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Local-first location data cleaner and map file converter.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/core.test.js"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "0.9.12"
+  }
+}
